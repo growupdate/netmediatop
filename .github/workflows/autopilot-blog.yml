@@ -4,7 +4,16 @@ on:
   schedule:
     # Jalan otomatis setiap hari pukul 08:00 WIB (01:00 UTC)
     - cron: '0 1 * * *'
-  workflow_dispatch: # Memungkinkan kamu menekan tombol "Run workflow" manual dari GitHub
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'test memproses baris draft dan menerbitkannya; publish memproses baris ready'
+        required: true
+        type: choice
+        default: test
+        options:
+          - test
+          - publish
 
 permissions:
   contents: write # Wajib agar bot bisa melakukan git push
@@ -34,6 +43,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
           GOOGLE_SHEETS_CREDENTIALS: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS }}
+          BLOG_RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'test' && 'test' || 'publish' }}
         run: python scripts/auto_blog.py
 
       - name: Commit & Push Artikel Baru ke GitHub
