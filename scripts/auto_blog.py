@@ -145,7 +145,7 @@ ATURAN STRUKTUR DAN KUALITAS:
 1. TEMPLATE SUDAH MENAMPILKAN JUDUL SEBAGAI H1. Jangan tulis ulang judul, jangan buat heading H1 (`#`) di `markdown_body`; mulai langsung dengan paragraf pembuka.
 2. Jawaban AEO: paragraf pertama maksimal 50 kata, langsung menjawab target keyword, dan menebalkan jawaban inti.
 3. Heading: susun 8-9 bagian utama sebagai H2, termasuk FAQ. Gunakan H3 hanya untuk subbagian. Buat "Studi Kasus" dan "Indikator Evaluasi dan Pengukuran Hasil" sebagai dua H2 terpisah.
-4. Gunakan kolom `outline` di Google Sheet sebagai urutan dan kerangka utama. Kembangkan setiap poin menjadi pembahasan yang berguna; jangan mengganti sudut bahasan yang ditentukan. Jika outline terlalu ringkas, lengkapi penjelasan dengan prinsip umum yang tidak mengandung angka atau klaim kasus baru. Alokasikan kira-kira 150-210 kata untuk setiap bagian utama, 40-50 kata untuk pembuka, dan 40-55 kata per jawaban FAQ agar panjang tercapai tanpa pengulangan.
+4. Gunakan kolom `outline` di Google Sheet sebagai urutan dan kerangka utama. Kembangkan setiap poin menjadi pembahasan yang berguna; jangan mengganti sudut bahasan yang ditentukan. Jika outline terlalu ringkas, tambahkan subbagian dan langkah praktis yang relevan, bukan fakta atau klaim kasus baru. Alokasikan sekitar 190-230 kata untuk setiap H2 non-FAQ, 40-50 kata untuk pembuka, 50-70 kata per jawaban FAQ, serta 80-120 kata untuk penutup. Anggaran ini membantu mencapai panjang tanpa pengulangan.
 5. PLACEHOLDER GAMBAR (WAJIB PERSIS): letakkan `{{hero}}` tepat setelah paragraf pembuka; `{{slot1}}`, `{{slot2}}`, dan `{{slot3}}` masing-masing setelah bagian H2 utama; letakkan `{{cta}}` di bagian CTA menjelang penutup.
 6. Tabel dan GEO: buat 4 tabel Markdown dengan informasi yang berbeda, misalnya prioritas audit, rencana konten, dashboard metrik, dan perbandingan pilihan. Jangan membuat angka, harga, target, atau simulasi anggaran yang tidak ada di data. Jika data angka tidak tersedia, gunakan tabel kualitatif dan jelaskan keterbatasannya. Setiap fakta/angka harus berasal dari data riset atau ringkasan sumber dalam input.
 7. E-E-A-T: buat studi kasus berdasarkan data pengalaman yang diberikan. Jangan mengarang hasil, klaim, angka, klien, atau pengalaman. Sebut angka studi kasus hanya di bagian ini; bagian audit lain menjelaskan proses secara konseptual tanpa mengulang angka yang sama.
@@ -153,7 +153,7 @@ ATURAN STRUKTUR DAN KUALITAS:
 9. Internal link: gunakan hanya URL dari daftar internal. Sisipkan 2-3 tautan di bagian tengah dan satu tautan ke halaman layanan di CTA penutup. Selalu gunakan anchor text yang deskriptif dalam format Markdown `[teks](URL)`; jangan tampilkan URL telanjang. Jangan menautkan semua URL di satu paragraf.
 10. External link: gunakan hanya URL yang tersedia, selalu dengan anchor text deskriptif. Jangan mengaku telah membuka URL dan jangan mengarang isi sumber.
 11. CTA: gunakan arahan CTA dari input dan tautkan frasa layanan ke halaman layanan utama yang tersedia.
-12. Panjang `markdown_body` 1500-2000 kata. Targetkan 1600-1800 kata agar ada ruang untuk heading dan tabel. Hindari pengulangan dan rincian yang tidak membantu pembaca.
+12. Panjang `markdown_body` 1500-2000 kata. Targetkan 1700-1800 kata agar aman melewati batas minimum. Kembangkan setiap bagian outline dengan konteks, langkah, contoh tanpa angka rekaan, risiko, atau kriteria keputusan. Hindari pengulangan dan rincian yang tidak membantu pembaca.
 13. Dilarang menggunakan klise pembuka seperti "Di era digital saat ini..." atau "Tidak dapat dipungkiri...".
 14. Output HARUS berupa satu objek JSON valid dengan tepat enam field berikut:
    `title` (string), `slug` (string), `description` (string), `tags` (array of strings),
@@ -162,7 +162,7 @@ ATURAN STRUKTUR DAN KUALITAS:
 """
 
   user_prompt = f"""
-Buat artikel lengkap 1500-2000 kata (target sekitar 1600-1800) pada field markdown_body berdasarkan data riset berikut:
+Buat artikel lengkap 1500-2000 kata (target sekitar 1700-1800) pada field markdown_body berdasarkan data riset berikut:
 - Target Keyword: {keyword}
 - Kategori Cluster: {category}
 - Search Intent: {search_intent}
@@ -185,7 +185,7 @@ Buat artikel lengkap 1500-2000 kata (target sekitar 1600-1800) pada field markdo
 
 Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, description,
 tags, keywords, markdown_body. Isi markdown_body dengan artikel lengkap, bukan ringkasan.
-Outline adalah kerangka utama: pertahankan urutan dan kembangkan tiap bagian dengan penjelasan, contoh penerapan tanpa angka rekaan, risiko, dan langkah praktis. Jangan menambah panjang dengan mengulang definisi atau kesimpulan.
+Outline adalah kerangka utama: pertahankan urutan dan kembangkan semua poinnya. Pastikan setiap H2 non-FAQ memiliki pembahasan cukup mendalam (sekitar 190-230 kata), dengan subbagian H3 bila diperlukan. Bila masih kurang panjang, tambahkan langkah penerapan, pertimbangan, risiko, atau contoh kualitatif yang relevan pada beberapa bagian; jangan menambah fakta, angka, harga, atau hasil yang tidak tersedia.
 Pastikan body tidak diawali judul artikel atau heading H1. Sebelum mengembalikan JSON,
 periksa bahwa metrik studi kasus hanya muncul satu kali, link memakai anchor text,
 dan struktur heading/tabel mengikuti aturan.
@@ -195,7 +195,8 @@ dan struktur heading/tabel mengikuti aturan.
       {"role": "system", "content": system_instruction},
       {"role": "user", "content": user_prompt},
   ]
-  for attempt in range(2):
+  max_attempts = 3
+  for attempt in range(max_attempts):
     try:
       response = client.chat.completions.create(
           model=GROQ_MODEL,
@@ -236,7 +237,7 @@ dan struktur heading/tabel mengikuti aturan.
       try:
         validate_article(article, internal_links)
       except ValueError as exc:
-        if attempt == 0:
+        if attempt < max_attempts - 1:
           messages.extend([
               {"role": "assistant", "content": content},
               {
@@ -251,15 +252,23 @@ dan struktur heading/tabel mengikuti aturan.
           continue
         raise
       return article
-    if attempt == 0:
+    if attempt < max_attempts - 1:
+      shortfall = max(0, ARTICLE_MIN_WORDS - word_count)
       length_feedback = (
           f"Artikel tadi {word_count} kata, melebihi batas {ARTICLE_MAX_WORDS}. "
-          f"Ringkas menjadi {ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata tanpa "
-          "membuang fakta dan placeholder."
+          f"Tulis ulang menjadi 1700-1800 kata, hapus pengulangan dan pertahankan "
+          "fakta serta placeholder."
           if word_count > ARTICLE_MAX_WORDS
-          else f"Artikel tadi hanya {word_count} kata. Kembangkan menjadi "
-          f"{ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata dengan rincian yang relevan, tanpa mengulang isi "
-          "atau menambahkan fakta yang tidak tersedia."
+          else (
+              f"Artikel tadi hanya {word_count} kata, masih kurang setidaknya "
+              f"{shortfall} kata dari batas minimum. Tulis ulang seluruh artikel "
+              "dalam JSON lengkap dengan target 1700-1800 kata. Perluas isi "
+              "setiap H2 non-FAQ menjadi sekitar 190-230 kata dan FAQ menjadi "
+              "50-70 kata per jawaban. Tambahkan langkah, pertimbangan, risiko, "
+              "dan contoh kualitatif yang relevan dari outline; jangan mengulang "
+              "poin, jangan mengarang angka atau fakta, dan pertahankan semua "
+              "placeholder serta tautan yang valid."
+          )
       )
       messages.extend([
           {"role": "assistant", "content": content},
@@ -269,7 +278,7 @@ dan struktur heading/tabel mengikuti aturan.
           },
       ])
   raise ValueError(
-      f"Panjang artikel di luar target setelah 2 percobaan ({word_count} kata). "
+      f"Panjang artikel di luar target setelah {max_attempts} percobaan ({word_count} kata). "
       f"Target {ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata."
   )
 
