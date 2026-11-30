@@ -56,6 +56,30 @@
   }
 }
 
+/* Keep generated Markdown tables semantic while allowing horizontal scroll on mobile. */
+.prose table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.prose th,
+.prose td {
+  min-width: 8rem;
+  border: 1px solid var(--border);
+  padding: 0.625rem 0.75rem;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.prose th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 700;
+}
+
 /* Animations - Reveal on Scroll */
 .reveal {
   opacity: 0;

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+from urllib.parse import urlsplit
 import gspread
 from openai import BadRequestError, OpenAI
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -24,6 +25,8 @@ GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 SHEET_ID = os.environ.get("SHEET_ID")
 GOOGLE_CREDS_JSON = os.environ.get("GOOGLE_SHEETS_CREDENTIALS")
 BLOG_RUN_MODE = os.environ.get("BLOG_RUN_MODE", "publish").strip().lower()
+ARTICLE_MIN_WORDS = 1500
+ARTICLE_MAX_WORDS = 2000
 
 
 class GeneratedArticle(BaseModel):
@@ -138,27 +141,28 @@ def generate_article_with_groq(row_data: dict, internal_links: str) -> dict:
 Kamu adalah Senior SEO Content Strategist dan Praktisi Digital Marketing di NetMediaTop.
 Tugasmu menulis artikel blog bahasa Indonesia yang memenuhi standar SEO, AEO (Answer Engine Optimization), GEO (Generative Engine Optimization), dan E-E-A-T.
 
-ATURAN WAJIB STRUKTUR & KUALITAS:
-1. AEO (Paragraf Pembuka): Paragraf pertama maksimal 50 kata dan langsung menjawab inti kata kunci secara lugas (cetak tebal inti jawabannya).
-2. PLACEHOLDER GAMBAR (WAJIB PERSIS): Sisipkan tag placeholder berikut di dalam badan artikel agar dapat diproses oleh generator gambar otomatis:
-   - Letakkan `{{hero}}` tepat setelah paragraf pembuka pertama.
-   - Letakkan `{{slot1}}`, `{{slot2}}`, dan `{{slot3}}` masing-masing di bawah 3 sub-heading H2 utama.
-   - Letakkan `{{cta}}` di bagian penutup sebelum kesimpulan akhir.
-3. GEO (Generative Engine): Wajib sertakan minimal 1 tabel perbandingan Markdown dan daftar poin (bullet points) berisi fakta/angka dari data referensi. Dilarang menggunakan kalimat klise pembuka seperti "Di era digital saat ini..." atau "Tidak dapat dipungkiri...".
-4. E-E-A-T (Experience): Buat satu bagian H2 khusus studi kasus berdasarkan data pengalaman nyata yang diberikan. Jangan mengarang klaim, angka, hasil, atau pengalaman yang tidak ada di data. Gunakan sudut pandang NetMediaTop hanya untuk menjelaskan data tersebut; jangan mengaku sebagai pelaku jika sumber tidak menyatakannya.
-5. FAQ (AEO): Buat bagian H2 "Pertanyaan yang Sering Diajukan (FAQ)" yang menjawab seluruh daftar pertanyaan PAA secara ringkas.
-6. INTERNAL LINKING: Sisipkan 2-3 tautan internal dari daftar yang diberikan secara natural di dalam kalimat.
-7. Gunakan CTA yang disediakan untuk ajakan bertindak. Gunakan URL eksternal hanya dari daftar yang disediakan dan jangan membuat URL atau klaim sumber sendiri.
-8. Panjang `markdown_body` wajib 1500-2000 kata. Jangan memanjangkan artikel dengan pengulangan atau fakta yang tidak tersedia.
-   Kembangkan pembahasan dengan contoh, rincian simulasi, tabel, dan jawaban FAQ; jangan mengulang kalimat.
-9. Output HARUS berupa satu objek JSON valid dengan tepat enam field berikut:
+ATURAN STRUKTUR DAN KUALITAS:
+1. TEMPLATE SUDAH MENAMPILKAN JUDUL SEBAGAI H1. Jangan tulis ulang judul, jangan buat heading H1 (`#`) di `markdown_body`; mulai langsung dengan paragraf pembuka.
+2. Jawaban AEO: paragraf pertama maksimal 50 kata, langsung menjawab target keyword, dan menebalkan jawaban inti.
+3. Heading: susun 8-9 bagian utama sebagai H2, termasuk FAQ. Gunakan H3 hanya untuk subbagian. Buat "Studi Kasus" dan "Indikator Evaluasi dan Pengukuran Hasil" sebagai dua H2 terpisah.
+4. Gunakan kolom `outline` di Google Sheet sebagai urutan dan kerangka utama. Kembangkan setiap poin menjadi pembahasan yang berguna; jangan mengganti sudut bahasan yang ditentukan. Jika outline terlalu ringkas, lengkapi penjelasan dengan prinsip umum yang tidak mengandung angka atau klaim kasus baru. Alokasikan kira-kira 150-210 kata untuk setiap bagian utama, 40-50 kata untuk pembuka, dan 40-55 kata per jawaban FAQ agar panjang tercapai tanpa pengulangan.
+5. PLACEHOLDER GAMBAR (WAJIB PERSIS): letakkan `{{hero}}` tepat setelah paragraf pembuka; `{{slot1}}`, `{{slot2}}`, dan `{{slot3}}` masing-masing setelah bagian H2 utama; letakkan `{{cta}}` di bagian CTA menjelang penutup.
+6. Tabel dan GEO: buat 4 tabel Markdown dengan informasi yang berbeda, misalnya prioritas audit, rencana konten, dashboard metrik, dan perbandingan pilihan. Jangan membuat angka, harga, target, atau simulasi anggaran yang tidak ada di data. Jika data angka tidak tersedia, gunakan tabel kualitatif dan jelaskan keterbatasannya. Setiap fakta/angka harus berasal dari data riset atau ringkasan sumber dalam input.
+7. E-E-A-T: buat studi kasus berdasarkan data pengalaman yang diberikan. Jangan mengarang hasil, klaim, angka, klien, atau pengalaman. Sebut angka studi kasus hanya di bagian ini; bagian audit lain menjelaskan proses secara konseptual tanpa mengulang angka yang sama.
+8. FAQ: jawab PAA yang relevan di satu H2 FAQ. Tulis pertanyaan eksplisit dan jawaban langsung 2-3 kalimat sepanjang sekitar 40-55 kata; jangan mengulang jawaban yang sudah dibahas panjang di atas.
+9. Internal link: gunakan hanya URL dari daftar internal. Sisipkan 2-3 tautan di bagian tengah dan satu tautan ke halaman layanan di CTA penutup. Selalu gunakan anchor text yang deskriptif dalam format Markdown `[teks](URL)`; jangan tampilkan URL telanjang. Jangan menautkan semua URL di satu paragraf.
+10. External link: gunakan hanya URL yang tersedia, selalu dengan anchor text deskriptif. Jangan mengaku telah membuka URL dan jangan mengarang isi sumber.
+11. CTA: gunakan arahan CTA dari input dan tautkan frasa layanan ke halaman layanan utama yang tersedia.
+12. Panjang `markdown_body` 1500-2000 kata. Targetkan 1600-1800 kata agar ada ruang untuk heading dan tabel. Hindari pengulangan dan rincian yang tidak membantu pembaca.
+13. Dilarang menggunakan klise pembuka seperti "Di era digital saat ini..." atau "Tidak dapat dipungkiri...".
+14. Output HARUS berupa satu objek JSON valid dengan tepat enam field berikut:
    `title` (string), `slug` (string), `description` (string), `tags` (array of strings),
    `keywords` (array of strings), dan `markdown_body` (string). Semua field wajib diisi.
    Jangan membungkus JSON dengan Markdown dan jangan menghilangkan isi `markdown_body`.
 """
 
   user_prompt = f"""
-Buat artikel lengkap sepanjang 1500-2000 kata pada field markdown_body berdasarkan data riset berikut:
+Buat artikel lengkap 1500-2000 kata (target sekitar 1600-1800) pada field markdown_body berdasarkan data riset berikut:
 - Target Keyword: {keyword}
 - Kategori Cluster: {category}
 - Search Intent: {search_intent}
@@ -181,6 +185,10 @@ Buat artikel lengkap sepanjang 1500-2000 kata pada field markdown_body berdasark
 
 Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, description,
 tags, keywords, markdown_body. Isi markdown_body dengan artikel lengkap, bukan ringkasan.
+Outline adalah kerangka utama: pertahankan urutan dan kembangkan tiap bagian dengan penjelasan, contoh penerapan tanpa angka rekaan, risiko, dan langkah praktis. Jangan menambah panjang dengan mengulang definisi atau kesimpulan.
+Pastikan body tidak diawali judul artikel atau heading H1. Sebelum mengembalikan JSON,
+periksa bahwa metrik studi kasus hanya muncul satu kali, link memakai anchor text,
+dan struktur heading/tabel mengikuti aturan.
 """
 
   messages = [
@@ -224,15 +232,33 @@ tags, keywords, markdown_body. Isi markdown_body dengan artikel lengkap, bukan r
       ) from exc
 
     word_count = len(article["markdown_body"].split())
-    if 1500 <= word_count <= 2000:
+    if ARTICLE_MIN_WORDS <= word_count <= ARTICLE_MAX_WORDS:
+      try:
+        validate_article(article, internal_links)
+      except ValueError as exc:
+        if attempt == 0:
+          messages.extend([
+              {"role": "assistant", "content": content},
+              {
+                  "role": "user",
+                  "content": (
+                      "Perbaiki artikel agar lolos validasi berikut: "
+                      f"{exc} Pertahankan fakta dan data sumber; jangan "
+                      "menambahkan klaim baru. Kembalikan JSON lengkap."
+                  ),
+              },
+          ])
+          continue
+        raise
       return article
     if attempt == 0:
       length_feedback = (
-          f"Artikel tadi {word_count} kata, melebihi batas 2000. "
-          "Ringkas menjadi 1500-2000 kata tanpa membuang fakta dan placeholder."
-          if word_count > 2000
+          f"Artikel tadi {word_count} kata, melebihi batas {ARTICLE_MAX_WORDS}. "
+          f"Ringkas menjadi {ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata tanpa "
+          "membuang fakta dan placeholder."
+          if word_count > ARTICLE_MAX_WORDS
           else f"Artikel tadi hanya {word_count} kata. Kembangkan menjadi "
-          "1500-2000 kata dengan rincian yang relevan, tanpa mengulang isi "
+          f"{ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata dengan rincian yang relevan, tanpa mengulang isi "
           "atau menambahkan fakta yang tidak tersedia."
       )
       messages.extend([
@@ -244,25 +270,93 @@ tags, keywords, markdown_body. Isi markdown_body dengan artikel lengkap, bukan r
       ])
   raise ValueError(
       f"Panjang artikel di luar target setelah 2 percobaan ({word_count} kata). "
-      "Target 1500-2000 kata."
+      f"Target {ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata."
   )
 
 
-def validate_article(article_data: dict):
+def normalize_internal_url(url: str) -> str | None:
+  parsed = urlsplit(url.strip())
+  if parsed.netloc and parsed.netloc.lower() not in {
+      "netmediatop.com", "www.netmediatop.com"
+  }:
+    return None
+  if parsed.netloc or url.startswith("/"):
+    return parsed.path.rstrip("/") or "/"
+  return None
+
+
+def validate_article(article_data: dict, internal_links: str = ""):
   body = article_data.get("markdown_body", "")
   word_count = len(body.split())
-  if word_count < 1500 or word_count > 2000:
+  if word_count < ARTICLE_MIN_WORDS or word_count > ARTICLE_MAX_WORDS:
     raise ValueError(
-        f"Panjang artikel di luar target ({word_count} kata). Target 1500-2000 kata."
+        f"Panjang artikel di luar target ({word_count} kata). "
+        f"Target {ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata."
     )
-  if "| ---" not in body and "|---" not in body and "|:---" not in body:
-    raise ValueError("Validasi GEO gagal: Tidak ditemukan tabel Markdown.")
+  headings = re.findall(r"(?m)^##\s+(.+?)\s*$", body)
+  if re.search(r"(?m)^#\s+", body):
+    raise ValueError("Struktur gagal: markdown_body tidak boleh berisi H1 karena template sudah membuat H1.")
+  first_line = next((line.strip() for line in body.splitlines() if line.strip()), "")
+  first_line = re.sub(r"[*_`~]", "", first_line).strip()
+  title = str(article_data.get("title", "")).strip().casefold()
+  if first_line.lstrip("# ").strip().casefold() == title:
+    raise ValueError("Struktur gagal: judul artikel terduplikasi di awal markdown_body.")
+  if not 8 <= len(headings) <= 9:
+    raise ValueError(
+        f"Struktur gagal: ditemukan {len(headings)} H2; target 8-9 bagian utama."
+    )
+  heading_text = " ".join(headings).casefold()
+  if "studi kasus" not in heading_text:
+    raise ValueError("Struktur gagal: tidak ditemukan H2 Studi Kasus.")
+  if "indikator evaluasi" not in heading_text:
+    raise ValueError("Struktur gagal: Indikator Evaluasi harus menjadi H2 tersendiri.")
+  if not any("faq" in heading.casefold() for heading in headings):
+    raise ValueError("Struktur gagal: tidak ditemukan H2 FAQ.")
+
+  table_separators = re.findall(
+      r"(?m)^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)+\|?[ \t]*$",
+      body,
+  )
+  if len(table_separators) < 3:
+    raise ValueError("Validasi GEO gagal: minimal 3 tabel Markdown yang valid diperlukan.")
   required_placeholders = ["{{hero}}", "{{slot1}}", "{{slot2}}", "{{slot3}}", "{{cta}}"]
   missing_placeholders = [token for token in required_placeholders if token not in body]
   if missing_placeholders:
     raise ValueError(
         "Validasi gambar gagal: Placeholder tidak ditemukan: "
         + ", ".join(missing_placeholders)
+    )
+
+  raw_body = re.sub(r"\[[^\]]+\]\([^)]+\)", "", body)
+  if re.search(r"https?://\S+", raw_body):
+    raise ValueError(
+        "Internal linking gagal: ditemukan URL telanjang; gunakan anchor text Markdown."
+    )
+  available_urls = set(re.findall(r"\]\(([^)]+)\)", internal_links))
+  available_urls.update(
+      re.findall(r"(?m)^-\s+(https?://\S+|/\S+)\s*$", internal_links)
+  )
+  available_paths = {
+      path for path in (normalize_internal_url(url) for url in available_urls) if path
+  }
+  article_links = re.findall(r"\[([^\]]+)\]\(([^)]+)\)", body)
+  article_internal_paths = {
+      path for path in (normalize_internal_url(url) for _, url in article_links) if path
+  }
+  if any(path not in available_paths for path in article_internal_paths):
+    raise ValueError(
+        "Internal linking gagal: artikel memakai tautan internal "
+        "di luar daftar yang diberikan."
+    )
+  minimum_links = min(3, len(available_paths))
+  if len(article_internal_paths) < minimum_links:
+    raise ValueError(
+        f"Internal linking gagal: hanya {len(article_internal_paths)} tautan internal unik; "
+        f"minimal {minimum_links} dari daftar yang tersedia."
+    )
+  if len(article_internal_paths) > 4:
+    raise ValueError(
+        "Internal linking gagal: gunakan maksimal 4 tautan internal unik."
     )
   forbidden_phrases = [
       "di era digital saat ini",
@@ -404,8 +498,6 @@ def main():
 
   print("[2/4] Menghasilkan artikel via Groq API...")
   article_data = generate_article_with_groq(target_data, internal_links)
-  validate_article(article_data)
-
   print("[3/4] Menyimpan artikel dan membuat gambar...")
   slug, _ = build_astro_post_and_images(article_data, category, pub_date)
   update_llms_txt(
