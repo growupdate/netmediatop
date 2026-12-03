@@ -8,8 +8,8 @@ export type ChatKnowledgeItem = {
   sourceType?: "business" | "article";
 };
 
-// Isi ini berdiri sendiri dan tidak mengambil
-// konten dari artikel blog. Lengkapi atau koreksi sebelum chatbot dipakai live.
+// Informasi bisnis dasar. Potongan artikel blog ditambahkan dari
+// /chat-knowledge.json saat halaman chat dimuat.
 export const chatKnowledge: ChatKnowledgeItem[] = [
   {
     id: "profil-netmediatop",

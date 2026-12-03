@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { getCollection } from "astro:content";
+import { getCollection, type CollectionEntry } from "astro:content";
 import Headline from "@/components/ui/Headline.astro";
 import PostItem from "@/components/blog/PostItem.astro";
 
@@ -8,19 +8,24 @@ export async function getStaticPaths() {
   const allPosts = await getCollection("blog");
   const posts = allPosts.filter((post) => post.data && post.data.pubDate); // Ensure published
 
-  const categories = new Set();
+  const categoryGroups = new Map<string, CollectionEntry<"blog">[]>();
   posts.forEach((post) => {
     if (post.data.category) {
-      categories.add(post.data.category);
+      const key = post.data.category.trim().toLowerCase() === "seo"
+        ? "jasa seo"
+        : post.data.category;
+      const group = categoryGroups.get(key) ?? [];
+      group.push(post);
+      categoryGroups.set(key, group);
     }
   });
 
-  return Array.from(categories).map((category) => {
+  return Array.from(categoryGroups.entries()).map(([category, categoryPosts]) => {
     return {
       params: { category: category as string },
       props: {
         category,
-        posts: posts.filter((post) => post.data.category === category),
+        posts: categoryPosts,
       },
     };
   });
@@ -56,7 +61,11 @@ const metadata = {
       <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
         {
           posts
-            .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+            .sort(
+              (a, b) =>
+                (b.data.publishedAt ?? b.data.pubDate).valueOf() -
+                (a.data.publishedAt ?? a.data.pubDate).valueOf()
+            )
             .map((post) => <PostItem post={post} />)
         }
       </div>

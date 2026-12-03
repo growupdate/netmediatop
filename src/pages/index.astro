@@ -1,6 +1,10 @@
 ﻿---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { Image } from "astro:assets";
 import aboutOffice from "@/assets/images/about-office.webp";
+import growthAnalytics from "@/assets/images/netmediatop-growth-analytics.png";
+import speedtest from "@/assets/images/speedtest.png";
+import teamMeeting from "@/assets/images/netmediatop-team-meeting.png";
 import { getCollection } from "astro:content";
 
 const latestPosts = (await getCollection("blog"))
@@ -43,50 +47,6 @@ const problems = [
     "Bangun content marketing yang menjawab kebutuhan pelanggan.",
     "/services/jasa-konten-sosmed",
     "Pelajari Content Marketing",
-  ],
-];
-const packages: [string, string, string, string[], string, string][] = [
-  [
-    "LOCAL START",
-    "Bangun Fondasi Digital Bisnis Anda.",
-    "Untuk bisnis yang ingin mulai hadir online dan ditemukan di Google.",
-    [
-      "Website bisnis",
-      "SEO dasar dan halaman layanan",
-      "Google Business Profile",
-      "Riset kata kunci lokal",
-      "Pengukuran inquiry",
-    ],
-    "Fondasi digital profesional dan peluang ditemukan lewat pencarian lokal.",
-    "/paket-digital-marketing/local-start/",
-  ],
-  [
-    "BUSINESS GROWTH",
-    "Perluas Jangkauan dan Peluang Pelanggan.",
-    "Untuk bisnis yang ingin berkembang melalui Google, website, dan media sosial.",
-    [
-      "Website atau landing page",
-      "SEO dan pengembangan konten",
-      "Google Ads",
-      "Konten media sosial",
-      "Pengukuran kampanye",
-    ],
-    "Jangkauan lebih luas dari beberapa saluran digital.",
-    "/paket-digital-marketing/business-growth/",
-  ],
-  [
-    "INTEGRATED GROWTH",
-    "Satukan Pemasaran Digital dalam Satu Strategi.",
-    "Untuk bisnis yang ingin pemasaran menyeluruh dan terintegrasi.",
-    [
-      "Optimasi website",
-      "SEO dan content marketing",
-      "Google Ads dan Meta Ads",
-      "Konten media sosial",
-      "Retargeting dan evaluasi",
-    ],
-    "Pemasaran terukur yang dapat dikembangkan mengikuti kebutuhan.",
-    "/paket-digital-marketing/integrated-growth/",
   ],
 ];
 const benefits = [
@@ -140,7 +100,7 @@ const faqs = [
   ],
   [
     "Berapa biayanya?",
-    "Harga paket di bawah masih placeholder untuk review. Biaya final bergantung kebutuhan dan lingkup pekerjaan.",
+    "Biaya menyesuaikan layanan, fitur, dan lingkup pekerjaan. Hubungi kami untuk mendiskusikan kebutuhan bisnis dan mendapatkan rekomendasi serta penawaran yang sesuai.",
   ],
   [
     "Apakah SEO dan iklan langsung menghasilkan pelanggan?",
@@ -192,10 +152,11 @@ const faqs = [
             >
           </div>
         </div><div class="rounded-3xl border p-3 shadow-xl">
-          <img
-            src={aboutOffice.src}
-            alt="Ruang kerja NetMediaTop sebagai referensi visual hero"
-            class="aspect-[4/3] w-full rounded-2xl object-cover"
+          <Image
+            src={growthAnalytics}
+            alt="Ilustrasi NetMediaTop tentang analitik digital dan pertumbuhan bisnis, dengan grafik yang meningkat."
+            class="w-full rounded-2xl"
+            loading="eager"
             fetchpriority="high"
           /><div
             class="grid grid-cols-3 gap-2 p-3 text-center text-xs font-semibold"
@@ -257,76 +218,45 @@ const faqs = [
         </p>
       </div>
     </section>
-    <!-- 03 PACKAGES -->
-    <section id="paket-digital-marketing" class="py-16">
-      <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <header class="mx-auto mb-10 max-w-3xl text-center">
-          <p class="text-sm font-bold uppercase text-blue-600 dark:text-white">
-            Pilihan Paket
-          </p><h2 class="mt-3 text-3xl font-bold">
-            Satu Tujuan, Tiga Pilihan Strategi untuk Mengembangkan Bisnis Anda.
-          </h2><p class="mt-4 text-slate-600 dark:text-slate-300">
-            Setiap bisnis punya cara berbeda mendapat pelanggan. Pilih paket
-            sesuai kondisi dan tujuan bisnis.
-          </p>
-        </header><div class="grid gap-5 lg:grid-cols-3">
-          {
-            packages.map((p) => (
-              <article class="flex flex-col rounded-2xl border bg-white p-6 shadow-sm dark:bg-slate-900">
-                <>
-                  <p class="text-xs font-extrabold tracking-widest text-blue-600 dark:text-white">
-                    {p[0]}
-                  </p>
-                  <h3 class="mt-3 text-xl font-bold">{p[1]}</h3>
-                  <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
-                    {p[2]}
-                  </p>
-                  <div class="my-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
-                    <>
-                      <small>Harga contoh untuk review · belum final</small>
-                      <p class="text-2xl font-extrabold">Rp X.XXX.XXX</p>
-                      <small>/ bulan · placeholder</small>
-                    </>
-                  </div>
-                  <b class="text-sm">Solusi yang termasuk:</b>
-                  <ul class="mt-2 space-y-2 text-sm">
-                    {p[3].map((v) => (
-                      <li>✓ {v}</li>
-                    ))}
-                  </ul>
-                  <p class="mt-4 text-sm">
-                    <b>Hasil yang dituju:</b> {p[4]}
-                  </p>
-                  <a
-                    href={p[5]}
-                    class="mt-auto pt-6 font-bold text-blue-600 dark:text-white"
-                  >
-                    Pelajari Paket {p[0]} →
-                  </a>
-                </>
-              </article>
-            ))
-          }
-        </div><p
-          class="mt-6 rounded-xl border border-dashed border-amber-400 bg-amber-50 p-4 text-sm dark:bg-amber-950/30"
+    <!-- 03 STRATEGI SESUAI KEBUTUHAN -->
+    <section
+      id="konsultasi-strategi"
+      class="bg-blue-50 py-16 dark:bg-slate-900/40"
+    >
+      <div class="mx-auto max-w-5xl px-4 text-center sm:px-6">
+        <p
+          class="text-sm font-bold uppercase tracking-widest text-blue-700 dark:text-blue-300"
         >
-          <b>Catatan review:</b> harga, durasi, kuota pekerjaan, biaya iklan, dan
-          batas revisi perlu ditentukan. Biaya media iklan sebaiknya dipisahkan dari
-          jasa pengelolaan.
-        </p><div class="mt-8 text-center">
-          <b>Belum yakin paket mana yang sesuai?</b><p class="mt-2">
-            Ceritakan kondisi bisnis dan anggaran. Kami bantu menentukan
-            kombinasi layanan yang masuk akal.
-          </p><a
+          Solusi Sesuai Kebutuhan
+        </p>
+        <h2 class="mx-auto mt-3 max-w-3xl text-3xl font-extrabold sm:text-4xl">
+          Strategi Digital yang Tepat Dimulai dari Kebutuhan Bisnis Anda.
+        </h2>
+        <p
+          class="mx-auto mt-5 max-w-3xl text-base leading-relaxed text-slate-700 dark:text-slate-200"
+        >
+          Setiap bisnis punya target dan tantangan yang berbeda. Layanan, fitur,
+          dan biaya disesuaikan dengan kebutuhan serta lingkup pekerjaan Anda—
+          bukan satu harga untuk semua. Ceritakan kondisi bisnis Anda, dan kami
+          bantu menentukan langkah yang lebih tepat.
+        </p>
+        <div class="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          <a
             href={wa}
-            class="mt-4 inline-flex rounded-xl bg-blue-600 px-5 py-3 font-bold text-white"
-            >Konsultasikan Paket Anda</a
-          ><br /><a
-            href="/services"
-            class="mt-3 inline-flex text-blue-600 dark:text-white"
-            >Lihat layanan →</a
+            class="rounded-xl bg-blue-700 px-6 py-3.5 text-center font-bold text-white transition hover:bg-blue-800"
           >
+            Diskusikan Kebutuhan Bisnis Anda
+          </a>
+          <a
+            href="/services"
+            class="rounded-xl border border-blue-700 px-6 py-3.5 text-center font-semibold text-blue-800 dark:border-blue-300 dark:text-blue-200"
+          >
+            Lihat Semua Layanan
+          </a>
         </div>
+        <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">
+          Rekomendasi dan penawaran dibahas berdasarkan kebutuhan bisnis Anda.
+        </p>
       </div>
     </section>
     <!-- 04 BENEFITS -->
@@ -355,8 +285,8 @@ const faqs = [
           }
         </div><p class="mt-8 text-center">
           <a
-            href="#paket-digital-marketing"
-            class="font-bold text-blue-600 dark:text-white">Lihat paket →</a
+            href="#konsultasi-strategi"
+            class="font-bold text-blue-600 dark:text-white">Diskusikan Strategi →</a
           >
         </p>
       </div>
@@ -391,110 +321,112 @@ const faqs = [
             >Kenali NetMediaTop Lebih Dekat →</a
           >
         </div><figure>
-          <img
-            src={aboutOffice.src}
-            alt="Ruang kerja NetMediaTop"
-            class="aspect-[4/3] w-full rounded-3xl object-cover"
+          <Image
+            src={teamMeeting}
+            alt=" tim NetMediaTop diskusi  SEO, AEO, GEO"
+            class="w-full rounded-3xl"
             loading="lazy"
           /><figcaption class="text-xs text-slate-500">
-            Foto kantor · about-office.webp
+            Tim NetMediaTop diskusi SEO, AEO, GEO.
           </figcaption>
         </figure>
       </div>
     </section>
-    <!-- 06 PORTFOLIO -->
-    <section class="bg-slate-50 py-16 dark:bg-slate-900/40">
+    <!-- 06 PORTFOLIO INTERNAL NETMEDIATOP -->
+    <section
+      id="portfolio-netmediatop"
+      class="bg-slate-50 py-16 dark:bg-slate-900/40"
+    >
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
         <header class="mx-auto mb-10 max-w-3xl text-center">
           <p class="text-sm font-bold uppercase text-blue-600 dark:text-white">
-            Portfolio · Placeholder
-          </p><h2 class="mt-3 text-3xl font-bold">
-            Beberapa Pekerjaan yang Telah Kami Kerjakan.
-          </h2><p class="mt-4">
-            Nama proyek dan gambar di bawah adalah placeholder Lorem Ipsum untuk
-            review, bukan klaim proyek nyata.
+            Portfolio Internal · NetMediaTop
           </p>
-        </header><div class="grid gap-5 md:grid-cols-3">
-          {
-            [
-              "Website Company Profile",
-              "Landing Page Bisnis Lokal",
-              "SEO & Content Development",
-            ].map((t, i) => (
-              <article class="overflow-hidden rounded-2xl border bg-white dark:bg-slate-900">
-                <>
-                  <div class="flex aspect-[4/3] items-center justify-center bg-gradient-to-br from-blue-100 to-purple-100 text-3xl font-extrabold dark:from-blue-950 dark:to-purple-950">
-                    Lorem Ipsum {i + 1}
-                  </div>
-                  <div class="p-5">
-                    <>
-                      <h3 class="font-bold">{t}</h3>
-                      <p class="mt-1 text-xs">
-                        Lorem Ipsum Dolor · Contoh Jenis Usaha
-                      </p>
-                      <p class="mt-3 text-sm">
-                        Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-                        Contoh layout portfolio.
-                      </p>
-                      <a
-                        href="/studi-kasus"
-                        class="mt-4 inline-flex text-blue-600 dark:text-white"
-                      >
-                        Lihat studi kasus →
-                      </a>
-                    </>
-                  </div>
-                </>
-              </article>
-            ))
-          }
-        </div><p class="mt-8 text-center">
-          <a href="/studi-kasus" class="font-bold text-blue-600 dark:text-white"
-            >Lihat semua portfolio →</a
+          <h2 class="mt-3 text-3xl font-bold">
+            Kami Membangun NetMediaTop dengan Strategi Digital yang Kami Terapkan.
+          </h2>
+          <p class="mt-4 text-slate-600 dark:text-slate-300">
+            Kami terus mengembangkan website, konten, SEO, dan pemanfaatan AI di
+            NetMediaTop sendiri. Berikut proses yang menjadi bagian dari cara kami
+            membantu bisnis bertumbuh.
+          </p>
+        </header>
+
+        <div class="grid gap-5 lg:grid-cols-2">
+          <article class="rounded-2xl border bg-white p-6 shadow-sm dark:bg-slate-900 sm:p-8">
+            <figure class="mb-6">
+              <Image
+                src={speedtest}
+                alt="Hasil PageSpeed Insights Netmediatop: performa 99, aksesibilitas 96, praktik terbaik 100, SEO 100, dan Agentic Browsing 4 dari 4 pada pengujian mobile."
+                class="w-full rounded-xl border border-slate-200"
+                loading="lazy"
+                widths={[640, 960, 1304]}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+              />
+              <figcaption class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Hasil PageSpeed Insights · pengujian mobile, 25 November 2026.
+              </figcaption>
+            </figure>
+            <h3 class="text-xl font-bold">Membangun Ulang Website dengan Astro</h3>
+            <p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Website NetMediaTop dibangun ulang dari WordPress ke Astro untuk
+              menghadirkan fondasi yang lebih ringan, cepat, dan mudah dikontrol.
+              Pengurangan ketergantungan pada plugin juga membantu menyederhanakan
+              pemeliharaan dan memperkuat keamanan.
+            </p>
+          </article>
+
+          <div class="grid gap-5 sm:grid-cols-2">
+            <article class="rounded-2xl border bg-white p-6 dark:bg-slate-900">
+              <span class="text-sm font-bold text-blue-700 dark:text-blue-300">
+                01 · STRUKTUR KONTEN
+              </span>
+              <h3 class="mt-3 text-lg font-bold">Silo Pilar dan Klaster</h3>
+              <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                Menyusun artikel pilar dan klaster yang saling terhubung untuk
+                membangun cakupan topik dan memudahkan pembaca menemukan informasi.
+              </p>
+            </article>
+
+            <article class="rounded-2xl border bg-white p-6 dark:bg-slate-900">
+              <span class="text-sm font-bold text-blue-700 dark:text-blue-300">
+                02 · SEO MODERN
+              </span>
+              <h3 class="mt-3 text-lg font-bold">SEO, AEO, dan GEO</h3>
+              <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                Mengembangkan konten yang human-centric dengan memperhatikan
+                E-E-A-T serta kebutuhan pencarian organik dan jawaban berbasis AI.
+              </p>
+            </article>
+
+            <article class="rounded-2xl border bg-white p-6 dark:bg-slate-900 sm:col-span-2">
+              <span class="text-sm font-bold text-blue-700 dark:text-blue-300">
+                03 · AI UNTUK PERTUMBUHAN
+              </span>
+              <h3 class="mt-3 text-lg font-bold">AI sebagai Partner Bisnis</h3>
+              <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                Mengeksplorasi chatbot, agentic AI, dan otomasi untuk membantu
+                bisnis melayani pelanggan serta mengembangkan operasional dengan
+                lebih terarah.
+              </p>
+            </article>
+          </div>
+        </div>
+
+        <div class="mt-8 rounded-2xl bg-blue-700 px-6 py-8 text-center text-white sm:px-10">
+          <p class="text-lg font-bold sm:text-xl">
+            Kami siap membantu bisnis Anda tumbuh dan berkembang dengan lebih baik.
+          </p>
+          <a
+            href={wa}
+            class="mt-5 inline-flex rounded-xl bg-white px-6 py-3.5 font-bold text-blue-800 transition hover:bg-blue-50"
           >
-        </p>
+            Diskusikan Pertumbuhan Bisnis Anda
+          </a>
+        </div>
       </div>
     </section>
-    <!-- 07 TESTIMONIAL -->
-    <section class="py-16">
-      <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <header class="mx-auto mb-10 max-w-3xl text-center">
-          <p class="text-sm font-bold uppercase text-blue-600 dark:text-white">
-            Pengalaman Pelanggan
-          </p><h2 class="mt-3 text-3xl font-bold">
-            Apa Kata Mereka tentang Pengalaman Bekerja Bersama Kami?
-          </h2><p class="mt-4">
-            Kenali cara kerja dan layanan kami dari pengalaman pelanggan.
-          </p>
-        </header><div class="grid gap-5 md:grid-cols-2">
-          {
-            [1, 2].map((n) => (
-              <blockquote class="rounded-2xl border border-dashed bg-slate-50 p-6 dark:bg-slate-900">
-                <>
-                  <b class="text-xs text-amber-700">
-                    PLACEHOLDER · TESTIMONI ASLI
-                  </b>
-                  <p class="mt-5 text-lg">
-                    “Lorem ipsum dolor sit amet. Masukkan testimoni asli tentang
-                    proses, komunikasi, atau hasil.”
-                  </p>
-                  <footer class="mt-5 text-sm font-semibold">
-                    Nama Pelanggan {n} · Nama Bisnis
-                  </footer>
-                </>
-              </blockquote>
-            ))
-          }
-        </div><p class="mt-4 text-center text-xs">
-          Contoh layout, bukan testimoni sungguhan.
-        </p><p class="mt-6 text-center">
-          <a href="/services" class="font-bold text-blue-600 dark:text-white"
-            >Lihat layanan →</a
-          >
-        </p>
-      </div>
-    </section>
-    <!-- 08 FAQ -->
+    <!-- 07 FAQ -->
     <section class="bg-slate-50 py-16 dark:bg-slate-900/40">
       <div class="mx-auto max-w-4xl px-4 sm:px-6">
         <header class="mb-10 text-center">
@@ -521,7 +453,7 @@ const faqs = [
         </p>
       </div>
     </section>
-    <!-- 09 ARTIKEL TERBARU -->
+    <!-- 08 ARTIKEL TERBARU -->
     <section class="bg-slate-50 py-16 dark:bg-slate-900/40">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
         <header

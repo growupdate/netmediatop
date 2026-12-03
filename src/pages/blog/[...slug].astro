@@ -102,7 +102,11 @@ const metadata = {
       <!-- ========================================== -->
       <!-- TAMBAHKAN KODE INI DI BAWAH KONTEN ARTIKEL -->
       <!-- ========================================== -->
-      <RelatedPost currentSlug={post.id} />
+      <RelatedPost
+        currentSlug={post.id}
+        category={post.data.category}
+        tags={post.data.tags ?? []}
+      />
     </div>
   </section>
 </BaseLayout>

@@ -10,7 +10,11 @@ export async function getStaticPaths({ paginate }: GetStaticPathsOptions) {
   const blogEntries = await getCollection("blog");
   const sortedPosts = blogEntries
     .filter((post) => post.data && post.data.pubDate)
-    .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+    .sort(
+      (a, b) =>
+        (b.data.publishedAt ?? b.data.pubDate).valueOf() -
+        (a.data.publishedAt ?? a.data.pubDate).valueOf()
+    );
 
   return paginate(sortedPosts, { pageSize: 6 });
 }

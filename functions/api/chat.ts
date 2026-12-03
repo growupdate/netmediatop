@@ -17,6 +17,13 @@ const MAX_CONTEXT_ITEMS = 4;
 const MAX_CONTEXT_CHARS = 1500;
 
 export async function onRequestPost({ request, env }: PagesContext) {
+  if (!env?.AI || typeof env.AI.run !== "function") {
+    return Response.json(
+      { error: "Workers AI belum terpasang pada konfigurasi Cloudflare Pages." },
+      { status: 503 },
+    );
+  }
+
   let body: unknown;
 
   try {
@@ -91,7 +98,7 @@ export async function onRequestPost({ request, env }: PagesContext) {
   } catch (error) {
     console.error("Workers AI chat request failed.", error);
     return Response.json(
-      { error: "Asisten AI sedang tidak dapat menjawab. Coba lagi sebentar." },
+      { error: "Workers AI gagal memproses jawaban. Periksa konfigurasi dan log Cloudflare." },
       { status: 502 },
     );
   }

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -51,6 +51,11 @@ SERVICE_LINKS = {
 }
 
 
+def normalize_category(value: str) -> str:
+  category = str(value or "").strip().lower()
+  return "jasa seo" if category == "seo" else category
+
+
 def connect_sheets():
   if not GOOGLE_CREDS_JSON or not SHEET_ID:
     raise ValueError(
@@ -97,7 +102,7 @@ def get_cluster_internal_links(
     published_sheet, category: str, supplied_urls: str = ""
 ) -> str:
   records = published_sheet.get_all_records()
-  cat_clean = category.strip().lower()
+  cat_clean = normalize_category(category)
   related = [
       f"- [{r.get('judul')}](/blog/{r.get('slug_url')})"
       for r in records
@@ -120,7 +125,7 @@ def generate_article_with_groq(row_data: dict, internal_links: str) -> dict:
       base_url="https://api.groq.com/openai/v1",
   )
   keyword = str(row_data.get("target_keyword", "")).strip()
-  category = str(row_data.get("cluster_kategori", "jasa seo")).strip().lower()
+  category = normalize_category(row_data.get("cluster_kategori", "jasa seo"))
   lsi = row_data.get("lsi_keywords", "")
   paa = row_data.get("paa_questions", "")
   angle = row_data.get("unique_angle", "")
@@ -151,11 +156,12 @@ ATURAN STRUKTUR DAN KUALITAS:
 7. E-E-A-T: buat studi kasus berdasarkan data pengalaman yang diberikan. Jangan mengarang hasil, klaim, angka, klien, atau pengalaman. Sebut angka studi kasus hanya di bagian ini; bagian audit lain menjelaskan proses secara konseptual tanpa mengulang angka yang sama.
 8. FAQ: jawab PAA yang relevan di satu H2 FAQ. Tulis pertanyaan eksplisit dan jawaban langsung 2-3 kalimat sepanjang sekitar 40-55 kata; jangan mengulang jawaban yang sudah dibahas panjang di atas.
 9. Internal link: gunakan hanya URL dari daftar internal. Sisipkan 2-3 tautan di bagian tengah dan satu tautan ke halaman layanan di CTA penutup. Selalu gunakan anchor text yang deskriptif dalam format Markdown `[teks](URL)`; jangan tampilkan URL telanjang. Jangan menautkan semua URL di satu paragraf.
-10. External link: gunakan hanya URL yang tersedia, selalu dengan anchor text deskriptif. Jangan mengaku telah membuka URL dan jangan mengarang isi sumber.
-11. CTA: gunakan arahan CTA dari input dan tautkan frasa layanan ke halaman layanan utama yang tersedia.
-12. Panjang `markdown_body` 1500-2000 kata. Targetkan 1700-1800 kata agar aman melewati batas minimum. Kembangkan setiap bagian outline dengan konteks, langkah, contoh tanpa angka rekaan, risiko, atau kriteria keputusan. Hindari pengulangan dan rincian yang tidak membantu pembaca.
-13. Dilarang menggunakan klise pembuka seperti "Di era digital saat ini..." atau "Tidak dapat dipungkiri...".
-14. Output HARUS berupa satu objek JSON valid dengan tepat enam field berikut:
+10. Tempatkan setiap tautan internal dan eksternal di dalam paragraf yang membahas topik yang sama, tepat setelah klaim atau konsep yang relevan. Jangan membuat bagian "Referensi", "Link internal tambahan", daftar tautan, atau paragraf yang hanya berisi tautan. Jangan gunakan tautan yang tidak relevan dengan kalimat di sekitarnya. Jika tidak ada konteks yang cocok untuk tautan eksternal, jangan memaksakannya.
+11. External link: gunakan hanya URL yang tersedia, selalu dengan anchor text deskriptif. Jangan mengaku telah membuka URL dan jangan mengarang isi sumber.
+12. CTA: gunakan arahan CTA dari input dan tautkan frasa layanan ke halaman layanan utama yang tersedia.
+13. Panjang `markdown_body` 1500-2000 kata. Targetkan 1700-1800 kata agar aman melewati batas minimum. Kembangkan setiap bagian outline dengan konteks, langkah, contoh tanpa angka rekaan, risiko, atau kriteria keputusan. Hindari pengulangan dan rincian yang tidak membantu pembaca.
+14. Dilarang menggunakan klise pembuka seperti "Di era digital saat ini..." atau "Tidak dapat dipungkiri...".
+15. Output HARUS berupa satu objek JSON valid dengan tepat enam field berikut:
    `title` (string), `slug` (string), `description` (string), `tags` (array of strings),
    `keywords` (array of strings), dan `markdown_body` (string). Semua field wajib diisi.
    Jangan membungkus JSON dengan Markdown dan jangan menghilangkan isi `markdown_body`.
@@ -188,6 +194,7 @@ tags, keywords, markdown_body. Isi markdown_body dengan artikel lengkap, bukan r
 Outline adalah kerangka utama: pertahankan urutan dan kembangkan semua poinnya. Pastikan setiap H2 non-FAQ memiliki pembahasan cukup mendalam (sekitar 190-230 kata), dengan subbagian H3 bila diperlukan. Bila masih kurang panjang, tambahkan langkah penerapan, pertimbangan, risiko, atau contoh kualitatif yang relevan pada beberapa bagian; jangan menambah fakta, angka, harga, atau hasil yang tidak tersedia.
 Pastikan body tidak diawali judul artikel atau heading H1. Sebelum mengembalikan JSON,
 periksa bahwa metrik studi kasus hanya muncul satu kali, link memakai anchor text,
+setiap link berada di paragraf relevan (bukan daftar link/referensi di bagian akhir),
 dan struktur heading/tabel mengikuti aturan.
 """
 
@@ -349,6 +356,16 @@ def validate_article(article_data: dict, internal_links: str = ""):
       path for path in (normalize_internal_url(url) for url in available_urls) if path
   }
   article_links = re.findall(r"\[([^\]]+)\]\(([^)]+)\)", body)
+  if re.search(
+      r"(?im)^#{2,3}\s*(referensi|sumber|link internal tambahan|tautan tambahan)\b|"
+      r"(?im)^\s*\*{0,2}(referensi(?: eksternal)?|link internal tambahan|tautan tambahan)"
+      r"\*{0,2}\s*:?\s*(?:$|\[|https?://)",
+      body,
+  ):
+    raise ValueError(
+        "Penempatan tautan gagal: jangan menambahkan daftar referensi/link di akhir; "
+        "tautkan sumber di paragraf yang relevan."
+    )
   article_internal_paths = {
       path for path in (normalize_internal_url(url) for _, url in article_links) if path
   }
@@ -357,11 +374,19 @@ def validate_article(article_data: dict, internal_links: str = ""):
         "Internal linking gagal: artikel memakai tautan internal "
         "di luar daftar yang diberikan."
     )
-  minimum_links = min(3, len(available_paths))
+  service_match = re.search(
+      r"Halaman Layanan Utama:\s*\[[^\]]+\]\(([^)]+)\)", internal_links
+  )
+  service_path = normalize_internal_url(service_match.group(1)) if service_match else None
+  if service_path and service_path not in article_internal_paths:
+    raise ValueError(
+        "Internal linking gagal: tautkan halaman layanan utama secara natural di CTA."
+    )
+  minimum_links = min(2, len(available_paths))
   if len(article_internal_paths) < minimum_links:
     raise ValueError(
         f"Internal linking gagal: hanya {len(article_internal_paths)} tautan internal unik; "
-        f"minimal {minimum_links} dari daftar yang tersedia."
+      f"minimal {minimum_links} dari daftar yang tersedia (termasuk halaman layanan)."
     )
   if len(article_internal_paths) > 4:
     raise ValueError(
@@ -397,6 +422,7 @@ def build_astro_post_and_images(
   frontmatter = f"""---
 title: "{safe_title}"
 pubDate: "{pub_date}"
+publishedAt: "{datetime.now(timezone.utc).isoformat(timespec='seconds')}"
 description: "{safe_desc}"
 author: "Tri Pudjo-NetMediaTop"
 image: "{{{{fitur}}}}"
@@ -497,7 +523,7 @@ def main():
     )
 
   keyword = target_data.get("target_keyword")
-  category = str(target_data.get("cluster_kategori", "jasa seo")).strip().lower()
+  category = normalize_category(target_data.get("cluster_kategori", "jasa seo"))
   pub_date = str(target_data.get("publish_date") or today_str).strip()
 
   print(f"[1/4] Memproses topik: '{keyword}' (Kategori: {category})")

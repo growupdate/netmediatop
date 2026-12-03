@@ -54,7 +54,7 @@ const metadata = {
             <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg>
           </button>
         </div>
-        <p class="mt-2 text-center text-xs text-muted-foreground">Jawaban merujuk pada informasi dan artikel Netmediatop yang tersedia.</p>
+        <p class="mt-2 text-center text-xs text-muted-foreground">Enter untuk mengirim · Shift+Enter untuk baris baru.</p>
       </form>
     </div>
   </section>
@@ -98,8 +98,9 @@ const metadata = {
     });
 
   const stopWords = new Set([
-    "apa", "ada", "saya", "ingin", "mau", "bagaimana", "dengan", "untuk", "dan", "di", "ke", "yang", "ini", "itu", "bisakah", "berapa", "tolong", "dong", "netmediatop",
+    "apa", "ada", "saya", "ingin", "mau", "bagaimana", "dengan", "untuk", "dan", "di", "ke", "yang", "ini", "itu", "bisakah", "berapa", "tolong", "dong", "netmediatop", "mu", "kamu", "aku", "saja", "sih", "ya",
   ]);
+  const genericSearchTerms = new Set(["layanan", "jasa"]);
 
   function tokenize(value: string) {
     return value
@@ -117,22 +118,62 @@ const metadata = {
     return knowledgeBase
       .map((item) => {
         const titleTerms = tokenize(item.title);
+        const sectionTerms = tokenize(item.section ?? "");
         const keywordTerms = item.keywords.flatMap(tokenize);
         const contentTerms = tokenize(item.content);
+        let matchedTerms = 0;
         const score = terms.reduce((total, term) => {
-          if (titleTerms.includes(term)) return total + 3;
-          if (keywordTerms.includes(term)) return total + 2;
-          if (contentTerms.includes(term)) return total + 1;
+          if (titleTerms.includes(term)) {
+            matchedTerms += 1;
+            return total + 5;
+          }
+          if (sectionTerms.includes(term)) {
+            matchedTerms += 1;
+            return total + 3;
+          }
+          if (keywordTerms.includes(term)) {
+            matchedTerms += 1;
+            return total + 2;
+          }
+          if (contentTerms.includes(term)) {
+            matchedTerms += 1;
+            return total + 1;
+          }
           return total;
         }, 0);
-        return { item, score };
+        return { item, score, coverage: matchedTerms / terms.length };
       })
-      .filter(({ score }) => score >= 2)
+      .filter(({ item, score, coverage }) => {
+        const hasSpecificTerm = terms.some((term) => !genericSearchTerms.has(term));
+        if (item.sourceType === "article" && !hasSpecificTerm) return false;
+        return score >= 3 && coverage >= 0.5;
+      })
       .sort((a, b) => b.score - a.score)
       .filter(({ item }, index, ranked) =>
         ranked.findIndex((candidate) => candidate.item.url === item.url) === index,
       )
       .slice(0, 2);
+  }
+
+  function getSmallTalkAnswer(question: string) {
+    const text = question
+      .toLocaleLowerCase("id-ID")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (/\b(siapa|namamu|nama kamu)\b/.test(text) && /\b(kamu|anda|namamu|nama)\b/.test(text)) {
+      return "Saya asisten Netmediatop. Saya bisa bantu mencari informasi tentang layanan dan menjawab pertanyaan berdasarkan artikel di website ini. Mau tahu soal apa?";
+    }
+    if (/^(halo|hai|hi|hello|selamat pagi|selamat siang|selamat sore|selamat malam)\b/.test(text)) {
+      return "Halo! Senang bisa membantu. Kamu ingin mencari informasi tentang layanan Netmediatop atau membaca panduan tertentu?";
+    }
+    if (/\b(terima kasih|makasih|thanks|thank you)\b/.test(text)) {
+      return "Sama-sama! Kalau masih ada yang ingin ditanyakan, silakan lanjut ya.";
+    }
+    return null;
   }
 
   function addMessage(text: string, role: "assistant" | "user", sources: ChatKnowledgeItem[] = []) {
@@ -163,6 +204,12 @@ const metadata = {
   }
 
   async function answerQuestion(question: string) {
+    const smallTalk = getSmallTalkAnswer(question);
+    if (smallTalk) {
+      addMessage(smallTalk, "assistant");
+      return;
+    }
+
     const matches = findKnowledge(question);
     if (!matches.length) {
       addMessage(
@@ -200,7 +247,7 @@ const metadata = {
         ? excerpts[0]
         : excerpts.join("\n\n");
       addMessage(
-        `Saya menemukan informasi yang mungkin membantu, tetapi AI belum tersambung saat ini:\n\n${fallback}`,
+        `Asisten AI sedang tidak tersedia, jadi saya tampilkan informasi sumber yang ditemukan:\n\n${fallback}`,
         "assistant",
         items,
       );
@@ -237,6 +284,12 @@ const metadata = {
   input?.addEventListener("input", () => {
     input.style.height = "auto";
     input.style.height = `${Math.min(input.scrollHeight, 128)}px`;
+  });
+
+  input?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    form?.requestSubmit();
   });
 
   suggestions?.addEventListener("click", (event) => {

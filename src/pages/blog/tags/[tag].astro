@@ -54,7 +54,11 @@ const metadata = {
       <div class="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
         {
           posts
-            .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+            .sort(
+              (a, b) =>
+                (b.data.publishedAt ?? b.data.pubDate).valueOf() -
+                (a.data.publishedAt ?? a.data.pubDate).valueOf()
+            )
             .map((post) => <PostItem post={post} />)
         }
       </div>

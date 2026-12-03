@@ -3,15 +3,35 @@ import { getCollection } from 'astro:content';
 
 interface Props {
   currentSlug: string;
+  category?: string;
+  tags: string[];
 }
 
-const { currentSlug } = Astro.props;
+const { currentSlug, category, tags } = Astro.props;
+const normalizeCategory = (value: string) =>
+  value.trim().toLowerCase() === 'seo' ? 'jasa seo' : value.trim().toLowerCase();
 
 const allPosts = await getCollection('blog');
 
 // Gunakan post.id saja untuk versi Astro terbaru
 const relatedPosts = allPosts
-  .filter((post) => post.id !== currentSlug)
+  .filter(
+    (post) =>
+      post.id !== currentSlug &&
+      category &&
+      post.data.category &&
+      normalizeCategory(post.data.category) === normalizeCategory(category)
+  )
+  .sort((a, b) => {
+    const sharedTags = (post: (typeof a)) =>
+      post.data.tags?.filter((tag) => tags.includes(tag)).length ?? 0;
+    const tagDifference = sharedTags(b) - sharedTags(a);
+    if (tagDifference !== 0) return tagDifference;
+    return (
+      (b.data.publishedAt ?? b.data.pubDate).valueOf() -
+      (a.data.publishedAt ?? a.data.pubDate).valueOf()
+    );
+  })
   .slice(0, 3);
 ---
 
