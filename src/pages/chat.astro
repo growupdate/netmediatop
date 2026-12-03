@@ -1,0 +1,250 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+const metadata = {
+  title: "Chat dengan Netmediatop",
+  description:
+    "Tanyakan soal layanan, pemasaran digital, atau artikel panduan Netmediatop.",
+};
+---
+
+<BaseLayout {metadata}>
+  <section class="chat-page mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mb-6 text-center">
+      <p class="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-primary">
+        Asisten Netmediatop
+      </p>
+      <h1 class="text-3xl font-bold text-foreground sm:text-4xl">Ada yang ingin kamu tanyakan?</h1>
+      <p class="mx-auto mt-3 max-w-2xl text-base text-muted-foreground">
+        Tanya soal layanan, pemasaran digital, atau artikel panduan. Saya akan mencarikan informasi yang paling relevan untukmu.
+      </p>
+    </div>
+
+    <div class="chat-panel mx-auto flex h-[min(68vh,680px)] min-h-[460px] max-w-4xl flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-xl">
+      <header class="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
+        <div class="flex items-center gap-3">
+          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-lg font-bold text-white">N</span>
+          <div>
+            <p class="font-semibold text-foreground">Netmediatop</p>
+            <p class="text-xs text-muted-foreground">Knowledge base demo · pencarian lokal</p>
+          </div>
+        </div>
+        <button id="chat-clear" type="button" class="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+          Hapus chat
+        </button>
+      </header>
+
+      <div id="chat-messages" class="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite" aria-label="Percakapan">
+        <article class="message-row assistant-row">
+          <div class="message-bubble assistant-bubble">
+            Halo! Senang bisa membantu. Kamu sedang mencari informasi tentang apa? Saya bisa bantu soal layanan Netmediatop maupun panduan di artikel kami.
+          </div>
+        </article>
+        <div id="chat-suggestions" class="flex flex-wrap gap-2 pl-1">
+          <button class="suggestion" type="button">Layanan apa saja yang tersedia?</button>
+          <button class="suggestion" type="button">Saya ingin membuat website</button>
+          <button class="suggestion" type="button">Bagaimana cara menghubungi tim?</button>
+        </div>
+      </div>
+
+      <form id="chat-form" class="border-t border-border bg-background/70 p-4 sm:p-5">
+        <label class="sr-only" for="chat-input">Tulis pertanyaan</label>
+        <div class="flex items-end gap-2 rounded-2xl border border-border bg-card p-2 focus-within:ring-2 focus-within:ring-primary/40">
+          <textarea id="chat-input" rows="1" maxlength="1000" placeholder="Tulis pertanyaan di sini..." class="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground" required></textarea>
+          <button id="chat-send" type="submit" aria-label="Kirim pertanyaan" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"></path><path d="M22 2 11 13"></path></svg>
+          </button>
+        </div>
+        <p class="mt-2 text-center text-xs text-muted-foreground">Jawaban merujuk pada informasi dan artikel Netmediatop yang tersedia.</p>
+      </form>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .chat-page { min-height: calc(100vh - 250px); }
+  .message-row { display: flex; flex-direction: column; gap: 8px; }
+  .assistant-row { align-items: flex-start; }
+  .user-row { align-items: flex-end; }
+  .message-bubble { max-width: min(88%, 640px); border-radius: 18px; padding: 13px 16px; font-size: 14px; line-height: 1.65; white-space: pre-wrap; }
+  .assistant-bubble { border: 1px solid var(--border); background: var(--muted); color: var(--foreground); border-top-left-radius: 5px; }
+  .user-bubble { background: var(--primary); color: #fff; border-top-right-radius: 5px; }
+  .suggestion { border: 1px solid var(--border); border-radius: 999px; padding: 8px 12px; color: var(--foreground); font-size: 12px; transition: background 150ms ease; }
+  .suggestion:hover { background: var(--muted); }
+  .source-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .source-link { color: var(--primary); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 640px) { .chat-page { padding-top: 1.5rem; } .chat-panel { min-height: 60vh; height: 68vh; border-radius: 1.5rem; } }
+</style>
+
+<script>
+  import { chatKnowledge, type ChatKnowledgeItem } from "@/chatKnowledge";
+
+  const form = document.querySelector<HTMLFormElement>("#chat-form");
+  const input = document.querySelector<HTMLTextAreaElement>("#chat-input");
+  const messages = document.querySelector<HTMLDivElement>("#chat-messages");
+  const sendButton = document.querySelector<HTMLButtonElement>("#chat-send");
+  const suggestions = document.querySelector<HTMLDivElement>("#chat-suggestions");
+  const clearButton = document.querySelector<HTMLButtonElement>("#chat-clear");
+  let knowledgeBase: ChatKnowledgeItem[] = [...chatKnowledge];
+  const articlesReady = fetch("/chat-knowledge.json")
+    .then((response) => {
+      if (!response.ok) throw new Error("Artikel belum dapat dimuat");
+      return response.json() as Promise<{ articles: ChatKnowledgeItem[] }>;
+    })
+    .then(({ articles }) => {
+      knowledgeBase = [...chatKnowledge, ...articles];
+    })
+    .catch((error) => {
+      console.warn("Chat article sources could not be loaded.", error);
+    });
+
+  const stopWords = new Set([
+    "apa", "ada", "saya", "ingin", "mau", "bagaimana", "dengan", "untuk", "dan", "di", "ke", "yang", "ini", "itu", "bisakah", "berapa", "tolong", "dong", "netmediatop",
+  ]);
+
+  function tokenize(value: string) {
+    return value
+      .toLocaleLowerCase("id-ID")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 1 && !stopWords.has(word));
+  }
+
+  function findKnowledge(question: string) {
+    const terms = tokenize(question);
+    if (!terms.length) return [];
+
+    return knowledgeBase
+      .map((item) => {
+        const titleTerms = tokenize(item.title);
+        const keywordTerms = item.keywords.flatMap(tokenize);
+        const contentTerms = tokenize(item.content);
+        const score = terms.reduce((total, term) => {
+          if (titleTerms.includes(term)) return total + 3;
+          if (keywordTerms.includes(term)) return total + 2;
+          if (contentTerms.includes(term)) return total + 1;
+          return total;
+        }, 0);
+        return { item, score };
+      })
+      .filter(({ score }) => score >= 2)
+      .sort((a, b) => b.score - a.score)
+      .filter(({ item }, index, ranked) =>
+        ranked.findIndex((candidate) => candidate.item.url === item.url) === index,
+      )
+      .slice(0, 2);
+  }
+
+  function addMessage(text: string, role: "assistant" | "user", sources: ChatKnowledgeItem[] = []) {
+    if (!messages) return;
+    const row = document.createElement("article");
+    row.className = `message-row ${role}-row`;
+    const bubble = document.createElement("div");
+    bubble.className = `message-bubble ${role}-bubble`;
+    bubble.textContent = text;
+    row.append(bubble);
+
+    if (sources.length) {
+      const sourceList = document.createElement("div");
+      sourceList.className = "source-list";
+      sources.forEach((source) => {
+        const link = document.createElement("a");
+        link.className = "source-link";
+        link.href = source.url;
+        link.textContent = source.sourceType === "article"
+          ? `Baca artikel: ${source.title}${source.section ? ` — ${source.section}` : ""}`
+          : `Info: ${source.title}`;
+        sourceList.append(link);
+      });
+      row.append(sourceList);
+    }
+    messages.append(row);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function answerQuestion(question: string) {
+    const matches = findKnowledge(question);
+    if (!matches.length) {
+      addMessage(
+        "Hmm, saya belum menemukan jawaban yang cukup kuat dari informasi dan artikel yang tersedia. Coba ceritakan sedikit lebih spesifik, atau hubungi tim Netmediatop agar kami bantu langsung.",
+        "assistant",
+      );
+      return;
+    }
+
+    const items = matches.map(({ item }) => item);
+    const excerpts = items.map(({ content }) => content.trim());
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question,
+          context: items.map(({ title, section, content, url }) => ({
+            title,
+            section,
+            content,
+            url,
+          })),
+        }),
+      });
+      const result = (await response.json()) as { answer?: string; error?: string };
+      if (!response.ok || !result.answer) {
+        throw new Error(result.error || "Workers AI belum dapat menjawab.");
+      }
+      addMessage(result.answer, "assistant", items);
+    } catch (error) {
+      console.warn("Workers AI is unavailable; showing retrieved excerpts.", error);
+      const fallback = excerpts.length === 1
+        ? excerpts[0]
+        : excerpts.join("\n\n");
+      addMessage(
+        `Saya menemukan informasi yang mungkin membantu, tetapi AI belum tersambung saat ini:\n\n${fallback}`,
+        "assistant",
+        items,
+      );
+    }
+  }
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const question = input?.value.trim();
+    if (!question || !sendButton) return;
+
+    addMessage(question, "user");
+    if (input) {
+      input.value = "";
+      input.style.height = "auto";
+    }
+    if (suggestions) suggestions.hidden = true;
+    sendButton.disabled = true;
+    const waiting = document.createElement("article");
+    waiting.className = "message-row assistant-row";
+    const waitingBubble = document.createElement("div");
+    waitingBubble.className = "message-bubble assistant-bubble";
+    waitingBubble.textContent = "Sebentar ya, saya carikan informasi yang relevan…";
+    waiting.append(waitingBubble);
+    messages?.append(waiting);
+    if (messages) messages.scrollTop = messages.scrollHeight;
+    await articlesReady;
+    waiting.remove();
+    await answerQuestion(question);
+    sendButton.disabled = false;
+    input?.focus();
+  });
+
+  input?.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 128)}px`;
+  });
+
+  suggestions?.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>(".suggestion");
+    if (!button || !input) return;
+    input.value = button.textContent ?? "";
+    form?.requestSubmit();
+  });
+
+  clearButton?.addEventListener("click", () => window.location.reload());
+</script>

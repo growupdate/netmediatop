@@ -36,6 +36,7 @@ export const siteConfig = {
     { text: "Services", href: "/services" },
     { text: "Blog", href: "/blog" },
     { text: "Contact", href: "/contact" },
+    { text: "Chat", href: "/chat" },
     { text: "Studi Kasus", href: "/studi-kasus" },
   ],
 };
