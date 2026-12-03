@@ -4,7 +4,6 @@ import { Image } from "astro:assets";
 import aboutOffice from "@/assets/images/about-office.webp";
 import growthAnalytics from "@/assets/images/netmediatop-growth-analytics.png";
 import speedtest from "@/assets/images/speedtest.png";
-import teamMeeting from "@/assets/images/netmediatop-team-meeting.png";
 import { getCollection } from "astro:content";
 
 const latestPosts = (await getCollection("blog"))
@@ -321,9 +320,9 @@ const faqs = [
             >Kenali NetMediaTop Lebih Dekat →</a
           >
         </div><figure>
-          <Image
-            src={teamMeeting}
-            alt=" tim NetMediaTop diskusi  SEO, AEO, GEO"
+          <img
+            src="/images/netmediatop-team-meeting.webp"
+            alt="Tim NetMediaTop berdiskusi di depan whiteboard bertuliskan SEO, AEO, GEO, dan grafik traffic."
             class="w-full rounded-3xl"
             loading="lazy"
           /><figcaption class="text-xs text-slate-500">
