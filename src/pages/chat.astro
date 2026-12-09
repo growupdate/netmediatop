@@ -107,6 +107,7 @@ const metadata = {
       .toLocaleLowerCase("id-ID")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\blayananmu\b/g, "layanan mu")
       .split(/[^a-z0-9]+/)
       .filter((word) => word.length > 1 && !stopWords.has(word));
   }
