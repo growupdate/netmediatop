@@ -87,6 +87,19 @@ class GeneratedArticle(BaseModel):
   markdown_body: str = Field(description="Isi lengkap artikel Markdown 1500-2000 kata")
 
 
+class SectionExpansion(BaseModel):
+  model_config = ConfigDict(extra="forbid")
+
+  heading: str = Field(description="Teks H2 yang sudah ada dan akan diperluas")
+  content: str = Field(description="Paragraf tambahan untuk bagian H2 tersebut")
+
+
+class ArticleExpansion(BaseModel):
+  model_config = ConfigDict(extra="forbid")
+
+  expansions: list[SectionExpansion]
+
+
 class KPIAuditResult(BaseModel):
   model_config = ConfigDict(extra="forbid")
 
@@ -387,22 +400,20 @@ Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, desc
   last_audit = None
 
   for attempt in range(1, max_attempts + 1):
-    is_length_repair = bool(
-        retry_instructions and retry_instructions[-1].startswith("[LENGTH_REPAIR]")
-    )
-    retry_prompt = retry_instructions[-1] if is_length_repair else user_prompt
-    if retry_instructions and not is_length_repair:
-      retry_prompt += "\n\n" + "\n\n".join(retry_instructions)
     messages = [
         {"role": "system", "content": writer_system_instruction},
-        {"role": "user", "content": retry_prompt},
+        {
+            "role": "user",
+            "content": user_prompt
+            + ("\n\n" + "\n\n".join(retry_instructions) if retry_instructions else ""),
+        },
     ]
     print(f"   -> [Agen 2: Writer] Menyusun draf via Groq (Percobaan {attempt}/{max_attempts})...")
     try:
       response = client.chat.completions.create(
           model=GROQ_MODEL,
           messages=messages,
-          max_completion_tokens=4200 if is_length_repair else 5500,
+          max_completion_tokens=5500,
           temperature=0.35,
           response_format={
               "type": "json_schema",
@@ -450,43 +461,47 @@ Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, desc
       validate_article_deterministic(article, internal_links)
     except ValueError as det_err:
       print(f"   -> [Validator Teknis] Gagal: {det_err}")
-      if attempt < max_attempts:
-        current_word_count = len(article["markdown_body"].split())
-        if current_word_count < ARTICLE_MIN_WORDS:
-          target_word_count = min(
-              ARTICLE_MAX_WORDS - 100,
-              max(1700, ARTICLE_MIN_WORDS + 200),
-          )
-          words_to_add = target_word_count - current_word_count
-          retry_instructions = [
-              f"""[LENGTH_REPAIR]
-Artikel sebelumnya hanya {current_word_count} kata. Kembangkan draf yang diberikan
-menjadi sekitar {target_word_count} kata dengan menambahkan kira-kira {words_to_add}
-kata yang substantif. Jangan meringkas atau menghapus isi yang sudah ada. Perluas
-bagian H2 yang sudah tersedia dengan langkah, penjelasan, dan contoh kualitatif yang
-relevan; jangan menambah H2 baru, angka, hasil studi kasus, sumber, atau klaim faktual
-yang tidak ada di data. Pertahankan semua tautan dan placeholder gambar. Target akhir
-wajib 1500-2000 kata. Kembalikan objek JSON lengkap sesuai skema.
-
-Data pengalaman dan fakta yang boleh dipakai:
-- Pengalaman: {experience}
-- Data fakta GEO: {geo_data}
-- Ringkasan sumber: {source_summary}
-- Outline: {outline}
-- Tautan internal yang diizinkan: {internal_links}
-- Tautan eksternal yang diizinkan: {external_links}
-
-Draf artikel yang harus dikembangkan:
-{json.dumps(article, ensure_ascii=False)}"""
-          ]
-        else:
+      current_word_count = len(article["markdown_body"].split())
+      if current_word_count < ARTICLE_MIN_WORDS:
+        print("   -> [Writer] Menambah isi pada H2 yang sudah ada...")
+        article = expand_short_article(
+            client=client,
+            article_data=article,
+            experience=experience,
+            geo_data=geo_data,
+            source_summary=source_summary,
+            outline=outline,
+        )
+        last_article = article
+        try:
+          validate_article_deterministic(article, internal_links)
+        except ValueError as expansion_err:
+          if "Panjang artikel di luar target" in str(expansion_err):
+            raise ValueError(
+                "Artikel masih di bawah target setelah dua ekspansi terarah: "
+                f"{expansion_err}"
+            ) from expansion_err
+          print(f"   -> [Validator Teknis] Setelah ekspansi: {expansion_err}")
+          if attempt < max_attempts:
+            retry_instructions.append(
+                f"Perbaiki validasi teknis ini tanpa mengurangi panjang artikel: {expansion_err} "
+                "Pertahankan isi, fakta, tautan, dan placeholder gambar. Kembalikan JSON lengkap."
+            )
+            continue
+          raise
+        print(
+            "   -> [Validator Teknis] Lolos setelah ekspansi "
+            f"({len(article['markdown_body'].split())} kata)."
+        )
+      else:
+        if attempt < max_attempts:
           retry_instructions.append(
               f"Perbaiki artikel agar lolos validasi teknis berikut: {det_err} "
               "Pertahankan fakta sumber, semua placeholder gambar ({{hero}}, {{slot1}}, "
               "{{slot2}}, {{slot3}}, {{cta}}), dan kembalikan JSON lengkap sesuai skema."
           )
-        continue
-      raise
+          continue
+        raise
 
     # Lapis 2: Audit KPI & Adversarial Critic oleh Agen 4
     print("   -> [Agen 4: KPI Critic] Mengaudit standar SEO, AEO, GEO, E-E-A-T, dan KG...")
@@ -776,6 +791,161 @@ def validate_article_deterministic(article_data: dict, internal_links: str = "")
       raise ValueError(
           f"Validasi Kualitas gagal: Ditemukan frasa klise AI '{phrase}'."
       )
+
+
+def expand_short_article(
+    client: OpenAI,
+    article_data: dict,
+    experience: str,
+    geo_data: str,
+    source_summary: str,
+    outline: str,
+) -> dict:
+  """Tambahkan isi ke H2 yang ada tanpa meminta model menulis ulang artikel."""
+  article = dict(article_data)
+
+  for expansion_attempt in range(1, 3):
+    body = article["markdown_body"]
+    word_count = len(body.split())
+    if word_count >= ARTICLE_MIN_WORDS:
+      break
+    if word_count > ARTICLE_MAX_WORDS:
+      raise ValueError(
+          f"Ekspansi artikel melewati batas ({word_count} kata; maksimal "
+          f"{ARTICLE_MAX_WORDS})."
+      )
+
+    headings = re.findall(r"(?m)^##\s+(.+?)\s*$", body)
+    candidates = [
+        heading for heading in headings
+        if not any(term in heading.casefold() for term in ("faq", "studi kasus", "indikator evaluasi"))
+    ]
+    if len(candidates) < 3:
+      candidates = [heading for heading in headings if "faq" not in heading.casefold()]
+    selected_headings = candidates[:3]
+    if not selected_headings:
+      raise ValueError("Tidak ada bagian H2 yang dapat diperluas dengan aman.")
+
+    words_to_add = min(
+        700,
+        max(250, ARTICLE_MIN_WORDS - word_count + 150),
+    )
+    prompt = f"""Draf artikel berjumlah {word_count} kata dan harus mencapai minimal
+{ARTICLE_MIN_WORDS} kata. Buat tepat tiga tambahan untuk memperluas draf sekitar
+{words_to_add} kata total. Bagi tambahan secara merata pada tiga H2 yang diizinkan.
+
+Aturan:
+- Kembalikan JSON sesuai skema: expansions berisi objek heading dan content.
+- Nilai heading harus persis salah satu dari daftar ini: {json.dumps(selected_headings, ensure_ascii=False)}.
+- Isi content hanya paragraf tambahan, tanpa mengulang judul heading.
+- Jangan menulis ulang, meringkas, atau menghapus draf yang ada.
+- Jangan membuat angka, hasil studi kasus, sumber, janji hasil, atau klaim faktual baru.
+- Pertahankan fokus outline dan target pembaca. Tambahkan langkah praktis, kriteria keputusan,
+  penjelasan sebab-akibat, dan contoh kualitatif yang tidak mengada-ada.
+- Jangan menambahkan H1/H2, URL, tautan, atau placeholder gambar baru.
+
+Data fakta yang tersedia:
+- Pengalaman nyata: {experience}
+- Fakta GEO: {geo_data}
+- Ringkasan sumber: {source_summary}
+- Outline: {outline}
+
+Draf saat ini:
+{body}
+"""
+    try:
+      response = client.chat.completions.create(
+          model=GROQ_MODEL,
+          messages=[
+              {
+                  "role": "system",
+                  "content": "Kamu editor yang hanya menambahkan paragraf akurat ke bagian artikel yang ditentukan.",
+              },
+              {"role": "user", "content": prompt},
+          ],
+          max_completion_tokens=1800,
+          temperature=0.25,
+          response_format={
+              "type": "json_schema",
+              "json_schema": {
+                  "name": "article_expansion",
+                  "strict": True,
+                  "schema": ArticleExpansion.model_json_schema(),
+              },
+          },
+      )
+    except APIStatusError as exc:
+      if exc.status_code == 413:
+        raise RuntimeError(
+            "Request ekspansi artikel melewati batas TPM Groq. Ringkas data fakta "
+            "atau gunakan limit TPM yang lebih tinggi."
+        ) from exc
+      raise
+
+    content = response.choices[0].message.content
+    if not content:
+      raise ValueError("Groq tidak mengembalikan paragraf ekspansi artikel.")
+    try:
+      expansion = ArticleExpansion.model_validate(json.loads(content))
+    except (json.JSONDecodeError, ValidationError) as exc:
+      raise ValueError("JSON ekspansi artikel dari Groq tidak valid.") from exc
+
+    heading_positions = {}
+    matches = list(re.finditer(r"(?m)^##\s+(.+?)\s*$", body))
+    for index, match in enumerate(matches):
+      heading_positions[match.group(1).strip()] = (
+          matches[index + 1].start() if index + 1 < len(matches) else len(body)
+      )
+
+    insertions = []
+    seen_headings = set()
+    for section in expansion.expansions:
+      heading = section.heading.strip()
+      if heading not in selected_headings or heading not in heading_positions:
+        raise ValueError(f"Ekspansi memakai H2 yang tidak diizinkan: '{heading}'.")
+      if heading in seen_headings:
+        raise ValueError(f"Ekspansi mengulang H2 '{heading}'.")
+      extra_content = section.content.strip()
+      if not extra_content or re.search(r"(?m)^#{1,2}\s+", extra_content):
+        raise ValueError(f"Konten ekspansi untuk H2 '{heading}' tidak valid.")
+      seen_headings.add(heading)
+      insertions.append((heading_positions[heading], extra_content))
+
+    if len(insertions) != 3:
+      raise ValueError("Groq harus mengembalikan tambahan untuk tiga bagian H2.")
+    addition_budget = min(
+        ARTICLE_MAX_WORDS - word_count,
+        words_to_add + 120,
+    )
+    remaining_budget = addition_budget
+    remaining_sections = len(insertions)
+    bounded_insertions = []
+    for position, extra_content in insertions:
+      section_budget = (remaining_budget + remaining_sections - 1) // remaining_sections
+      sentences = re.split(r"(?<=[.!?])\s+", extra_content)
+      accepted_sentences = []
+      accepted_words = 0
+      for sentence in sentences:
+        sentence_words = sentence.split()
+        if accepted_words + len(sentence_words) <= section_budget:
+          accepted_sentences.append(sentence)
+          accepted_words += len(sentence_words)
+          continue
+        if not accepted_sentences and section_budget:
+          accepted_sentences.append(" ".join(sentence_words[:section_budget]))
+          accepted_words = section_budget
+        break
+      bounded_content = " ".join(accepted_sentences).strip()
+      if bounded_content:
+        bounded_insertions.append((position, bounded_content))
+      remaining_budget -= accepted_words
+      remaining_sections -= 1
+
+    for position, extra_content in sorted(bounded_insertions, reverse=True):
+      body = body[:position].rstrip() + "\n\n" + extra_content + "\n\n" + body[position:].lstrip()
+    article["markdown_body"] = body
+
+  return article
 
 
 # =====================================================================
