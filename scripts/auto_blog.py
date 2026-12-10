@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import time
 from urllib.parse import urlsplit
 
 import gspread
@@ -145,6 +146,38 @@ def get_groq_client() -> OpenAI:
   )
 
 
+def groq_chat_completion(client: OpenAI, **request_kwargs):
+  """Ulangi permintaan setelah jeda yang diminta Groq saat terkena HTTP 429."""
+  max_rate_limit_retries = 3
+  for retry_index in range(max_rate_limit_retries + 1):
+    try:
+      return client.chat.completions.create(**request_kwargs)
+    except APIStatusError as exc:
+      if exc.status_code != 429 or retry_index >= max_rate_limit_retries:
+        raise
+
+      retry_after = None
+      response_headers = getattr(getattr(exc, "response", None), "headers", {})
+      for header_name in ("retry-after", "Retry-After"):
+        if response_headers.get(header_name):
+          try:
+            retry_after = float(response_headers[header_name])
+          except (TypeError, ValueError):
+            retry_after = None
+          break
+
+      if retry_after is None:
+        match = re.search(r"try again in\s+([\d.]+)\s*s", str(exc), flags=re.IGNORECASE)
+        retry_after = float(match.group(1)) if match else 10 * (retry_index + 1)
+
+      wait_seconds = min(65, max(1, retry_after + 1))
+      print(
+          f"   -> [Groq 429] Batas token tercapai; menunggu {wait_seconds:.0f} detik "
+          f"sebelum retry {retry_index + 1}/{max_rate_limit_retries}."
+      )
+      time.sleep(wait_seconds)
+
+
 def connect_sheets():
   if not GOOGLE_CREDS_JSON or not SHEET_ID:
     raise ValueError(
@@ -275,7 +308,8 @@ def agent_1_build_ontology_blueprint(
   """
 
   try:
-    response = client.chat.completions.create(
+    response = groq_chat_completion(
+        client,
         model=GROQ_PLANNER_MODEL,
         messages=[
             {"role": "system", "content": system_msg},
@@ -410,10 +444,11 @@ Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, desc
     ]
     print(f"   -> [Agen 2: Writer] Menyusun draf via Groq (Percobaan {attempt}/{max_attempts})...")
     try:
-      response = client.chat.completions.create(
+      response = groq_chat_completion(
+          client,
           model=GROQ_MODEL,
           messages=messages,
-          max_completion_tokens=5500,
+          max_completion_tokens=3200,
           temperature=0.35,
           response_format={
               "type": "json_schema",
@@ -566,7 +601,8 @@ def agent_4_audit_kpi(
   """
 
   try:
-    response = client.chat.completions.create(
+    response = groq_chat_completion(
+        client,
         model=GROQ_AUDITOR_MODEL,
         messages=[
             {"role": "system", "content": system_msg},
@@ -630,7 +666,8 @@ def agent_3_generate_json_ld(
   """
 
   try:
-    response = client.chat.completions.create(
+    response = groq_chat_completion(
+        client,
         model=GROQ_PLANNER_MODEL,
         messages=[
             {"role": "system", "content": system_msg},
@@ -854,7 +891,8 @@ Draf saat ini:
 {body}
 """
     try:
-      response = client.chat.completions.create(
+      response = groq_chat_completion(
+          client,
           model=GROQ_MODEL,
           messages=[
               {
