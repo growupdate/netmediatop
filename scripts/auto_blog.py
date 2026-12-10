@@ -31,8 +31,8 @@ SHEET_ID = os.environ.get("SHEET_ID")
 GOOGLE_CREDS_JSON = os.environ.get("GOOGLE_SHEETS_CREDENTIALS")
 BLOG_RUN_MODE = os.environ.get("BLOG_RUN_MODE", "publish").strip().lower()
 
-ARTICLE_MIN_WORDS = 850
-ARTICLE_MAX_WORDS = 1400
+ARTICLE_MIN_WORDS = 750
+ARTICLE_MAX_WORDS = 1350
 MIN_KPI_THRESHOLD = 85
 
 SERVICE_LINKS = {
@@ -85,7 +85,7 @@ class GeneratedArticle(BaseModel):
   description: str = Field(description="Meta description 140-155 karakter")
   tags: list[str] = Field(description="3-5 tag kategori relevan")
   keywords: list[str] = Field(description="5-8 kata kunci utama dan LSI")
-  markdown_body: str = Field(description="Isi lengkap artikel Markdown 850-1400 kata")
+  markdown_body: str = Field(description="Isi lengkap artikel Markdown 750-1350 kata")
 
 
 class SectionExpansion(BaseModel):
@@ -377,20 +377,20 @@ Tugasmu menulis artikel blog bahasa Indonesia yang memenuhi standar SEO, AEO (An
 ATURAN STRUKTUR DAN KPI:
 1. TEMPLATE SUDAH MENAMPILKAN JUDUL SEBAGAI H1. Jangan tulis ulang judul, jangan buat heading H1 (`#`) di `markdown_body`; mulai langsung dengan paragraf pembuka.
 2. Jawaban AEO: paragraf pertama maksimal 50 kata (ideal 40-50 kata), langsung menjawab target keyword, dan menebalkan jawaban inti.
-3. Heading: susun 8-9 bagian utama sebagai H2 (`##`), termasuk H2 "Studi Kasus", H2 "Indikator Evaluasi dan Pengukuran Hasil", dan H2 "FAQ". Gunakan H3 (`###`) hanya untuk subbagian. Alokasikan sekitar 100-130 kata per H2 non-FAQ, 35-45 kata untuk pembuka, 30-40 kata per jawaban FAQ, serta 50-70 kata untuk penutup.
+3. Heading: susun 8-9 bagian utama sebagai H2 (`##`), termasuk H2 "Studi Kasus", H2 "Indikator Evaluasi dan Pengukuran Hasil", dan H2 "FAQ". Gunakan H3 (`###`) hanya untuk subbagian. Alokasikan sekitar 100-120 kata per H2 non-FAQ, 30-40 kata untuk pembuka, 30-40 kata per jawaban FAQ, serta 50-60 kata untuk penutup.
 4. PLACEHOLDER GAMBAR (WAJIB PERSIS): letakkan `{{hero}}` tepat setelah paragraf pembuka; `{{slot1}}`, `{{slot2}}`, dan `{{slot3}}` masing-masing setelah bagian H2 utama yang berbeda; letakkan `{{cta}}` di bagian CTA menjelang penutup.
 5. ONTOLOGI & KNOWLEDGE GRAPH: gunakan seluruh entitas target dan relasi Subjek-Predikat-Objek secara alami dan eksplisit dalam kalimat.
 6. Tabel dan GEO: buat 4 tabel Markdown dengan informasi yang berbeda (misalnya prioritas audit, rencana konten, indikator evaluasi, dan perbandingan pilihan). Jangan membuat angka, harga, target, atau simulasi anggaran yang tidak ada di data. Jika data angka tidak tersedia, gunakan tabel kualitatif.
 7. E-E-A-T: buat studi kasus murni berdasarkan data pengalaman yang diberikan. Jangan mengarang hasil, klaim, angka, atau klien. Sebut angka studi kasus HANYA di bagian H2 Studi Kasus; jangan ulangi angka tersebut di bagian lain.
 8. FAQ: jawab PAA yang relevan di satu H2 FAQ. Tulis pertanyaan eksplisit (H3) dan jawaban langsung 2-3 kalimat sepanjang 40-55 kata.
 9. Internal link: gunakan HANYA URL dari daftar internal yang tersedia. Sisipkan 2-3 tautan klaster di bagian tengah dan 1 tautan ke halaman layanan utama di CTA penutup menggunakan anchor text deskriptif `[teks](URL)`. Jangan membuat bagian "Referensi" atau daftar tautan di akhir artikel.
-10. Panjang `markdown_body` wajib 850-1400 kata (targetkan 1100-1250 kata).
+10. Panjang `markdown_body` wajib 750-1350 kata (targetkan 900-1100 kata).
 11. Dilarang menggunakan klise pembuka seperti "Di era digital saat ini...", "Dalam dunia yang terus berkembang...", "Tidak dapat dipungkiri bahwa...", atau "Kesimpulannya,".
 12. Output HARUS berupa satu objek JSON valid dengan enam field wajib: `title`, `slug`, `description`, `tags`, `keywords`, dan `markdown_body`.
 """
 
   user_prompt = f"""
-Buat artikel lengkap 850-1400 kata (target sekitar 1100-1250 kata) pada field `markdown_body` berdasarkan spesifikasi berikut:
+Buat artikel lengkap 750-1350 kata (target sekitar 900-1100 kata) pada field `markdown_body` berdasarkan spesifikasi berikut:
 
 [IDENTITAS & INTENT]
 - Target Keyword: {keyword}
@@ -566,7 +566,7 @@ Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, desc
           "REVISI KUALITAS KPI (Skor belum mencapai target 85 di semua metrik):\n"
           f"{feedback_list}\n"
           "Perbaiki HANYA kelemahan yang disebutkan di atas tanpa merusak struktur heading, "
-          "rentang kata (850-1400 kata), placeholder gambar, atau aturan internal link. "
+          "rentang kata (750-1350 kata), placeholder gambar, atau aturan internal link. "
           "Kembalikan objek JSON lengkap sesuai skema."
       )
 
@@ -1080,6 +1080,7 @@ def update_llms_txt(title: str, slug: str, description: str):
 
 def main():
   print("=== Memulai Pipeline Agentic Content Factory NetMediaTop (Groq API) ===")
+  print(f"[Konfigurasi] Target panjang artikel: {ARTICLE_MIN_WORDS}-{ARTICLE_MAX_WORDS} kata.")
   groq_client = get_groq_client()
   master_sheet, published_sheet, experience_sheet = connect_sheets()
   all_rows = master_sheet.get_all_records()
