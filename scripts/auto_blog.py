@@ -387,20 +387,22 @@ Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, desc
   last_audit = None
 
   for attempt in range(1, max_attempts + 1):
+    is_length_repair = bool(
+        retry_instructions and retry_instructions[-1].startswith("[LENGTH_REPAIR]")
+    )
+    retry_prompt = retry_instructions[-1] if is_length_repair else user_prompt
+    if retry_instructions and not is_length_repair:
+      retry_prompt += "\n\n" + "\n\n".join(retry_instructions)
     messages = [
         {"role": "system", "content": writer_system_instruction},
-        {
-            "role": "user",
-            "content": user_prompt
-            + ("\n\n" + "\n\n".join(retry_instructions) if retry_instructions else ""),
-        },
+        {"role": "user", "content": retry_prompt},
     ]
     print(f"   -> [Agen 2: Writer] Menyusun draf via Groq (Percobaan {attempt}/{max_attempts})...")
     try:
       response = client.chat.completions.create(
           model=GROQ_MODEL,
           messages=messages,
-          max_completion_tokens=5500,
+          max_completion_tokens=4200 if is_length_repair else 5500,
           temperature=0.35,
           response_format={
               "type": "json_schema",
@@ -449,11 +451,40 @@ Kembalikan artikel lengkap dalam JSON sesuai enam field wajib: title, slug, desc
     except ValueError as det_err:
       print(f"   -> [Validator Teknis] Gagal: {det_err}")
       if attempt < max_attempts:
-        retry_instructions.append(
-            f"Perbaiki artikel agar lolos validasi teknis berikut: {det_err} "
-            "Pertahankan fakta sumber, semua placeholder gambar ({{hero}}, {{slot1}}, "
-            "{{slot2}}, {{slot3}}, {{cta}}), dan kembalikan JSON lengkap sesuai skema."
-        )
+        current_word_count = len(article["markdown_body"].split())
+        if current_word_count < ARTICLE_MIN_WORDS:
+          target_word_count = min(
+              ARTICLE_MAX_WORDS - 100,
+              max(1700, ARTICLE_MIN_WORDS + 200),
+          )
+          words_to_add = target_word_count - current_word_count
+          retry_instructions = [
+              f"""[LENGTH_REPAIR]
+Artikel sebelumnya hanya {current_word_count} kata. Kembangkan draf yang diberikan
+menjadi sekitar {target_word_count} kata dengan menambahkan kira-kira {words_to_add}
+kata yang substantif. Jangan meringkas atau menghapus isi yang sudah ada. Perluas
+bagian H2 yang sudah tersedia dengan langkah, penjelasan, dan contoh kualitatif yang
+relevan; jangan menambah H2 baru, angka, hasil studi kasus, sumber, atau klaim faktual
+yang tidak ada di data. Pertahankan semua tautan dan placeholder gambar. Target akhir
+wajib 1500-2000 kata. Kembalikan objek JSON lengkap sesuai skema.
+
+Data pengalaman dan fakta yang boleh dipakai:
+- Pengalaman: {experience}
+- Data fakta GEO: {geo_data}
+- Ringkasan sumber: {source_summary}
+- Outline: {outline}
+- Tautan internal yang diizinkan: {internal_links}
+- Tautan eksternal yang diizinkan: {external_links}
+
+Draf artikel yang harus dikembangkan:
+{json.dumps(article, ensure_ascii=False)}"""
+          ]
+        else:
+          retry_instructions.append(
+              f"Perbaiki artikel agar lolos validasi teknis berikut: {det_err} "
+              "Pertahankan fakta sumber, semua placeholder gambar ({{hero}}, {{slot1}}, "
+              "{{slot2}}, {{slot3}}, {{cta}}), dan kembalikan JSON lengkap sesuai skema."
+          )
         continue
       raise
 
