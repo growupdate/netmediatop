@@ -209,7 +209,7 @@ def update_sheet_kpis_and_status(
       "kpi_geo": audit.geo_score,
       "kpi_eeat": audit.eeat_score,
       "kpi_kg": audit.kg_entity_coverage_percent,
-      "audit_notes": notes_text[:500],
+      "catatan": notes_text[:500],
   }
 
   cells_to_update = []
@@ -222,7 +222,7 @@ def update_sheet_kpis_and_status(
     master_sheet.update_cells(cells_to_update)
     print(f"[GSheet] Berhasil memperbarui {len(cells_to_update)} kolom KPI & status di baris {row_idx}.")
   else:
-    print("[GSheet] Info: Tambahkan kolom kpi_seo, kpi_aeo, kpi_geo, kpi_eeat, kpi_kg, audit_notes di Master_Topik untuk logging otomatis.")
+    print("[GSheet] Info: Tambahkan kolom kpi_seo, kpi_aeo, kpi_geo, kpi_eeat, kpi_kg, dan catatan di Master_Topik untuk logging otomatis.")
 
 
 # =====================================================================

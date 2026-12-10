@@ -33,18 +33,33 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install Node Dependencies
+        run: npm ci
+
       - name: Install Python Dependencies & Linux Fonts
         run: |
           sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
           pip install -r scripts/requirements.txt
 
-      - name: Jalankan Auto-Blog & Image Generator
+      - name: Validasi Sintaks Python
+        run: python -m py_compile scripts/auto_blog.py scripts/image_generator.py
+
+      - name: Jalankan scripts/auto_blog.py
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           SHEET_ID: ${{ secrets.SHEET_ID }}
           GOOGLE_SHEETS_CREDENTIALS: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS }}
           BLOG_RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'test' && 'test' || 'publish' }}
         run: python scripts/auto_blog.py
+
+      - name: Build Astro untuk Validasi Artikel
+        run: npm run build
 
       - name: Commit & Push Artikel Baru ke GitHub
         id: git_push
@@ -64,12 +79,6 @@ jobs:
       - name: Tunggu Cloudflare Pages Selesai Deploy (90 Detik)
         if: steps.git_push.outputs.has_changes == 'true'
         run: sleep 90
-
-      - name: Setup Node.js untuk IndexNow
-        if: steps.git_push.outputs.has_changes == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
 
       - name: Kirim Notifikasi ke IndexNow
         if: steps.git_push.outputs.has_changes == 'true'
